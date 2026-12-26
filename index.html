@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Guardar reel en Fotos</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;background:#0D1F3C;color:#fff;font:17px/1.45 -apple-system,system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:420px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+h1{font-size:24px;line-height:1.2;margin:0}
+p{margin:0;color:#DCE9F8}
+video{width:auto;max-width:100%;height:46vh;aspect-ratio:9/16;border-radius:14px;background:#081428;align-self:center}
+button{appearance:none;border:0;border-radius:14px;background:#F4821F;color:#0D1F3C;font:700 19px/1 inherit;font-family:inherit;padding:19px;width:100%}
+button:disabled{background:#33476B;color:#DCE9F8}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+ol{margin:0;padding-left:22px;color:#DCE9F8}
+b{color:#fff}
+</style></head><body><main>
+<h1 id="t">Cargando…</h1><p id="d"></p>
+<video id="v" playsinline controls preload="none"></video>
+<button id="b" disabled>Preparando video…</button>
+<p id="m" role="status"></p>
+<ol><li>Espera a que el botón se ponga naranja y tócalo.</li><li>En el menú de iPhone, elige <b>Guardar video</b>.</li><li>Lo encontrarás en <b>Fotos</b>.</li></ol>
+</main><script>
+const $=i=>document.getElementById(i),b=$('b'),m=$('m');
+const id=(new URLSearchParams(location.search).get('v')||'clinica-larco').replace(/[^a-z0-9-]/g,'');
+const url=id+'.mp4';let file;
+$('v').poster=id+'-portada.jpg';$('v').src=url;
+fetch('reels.json').then(r=>r.json()).then(j=>{const x=j[id];$('t').textContent=x?x.titulo:id;$('d').textContent=x?x.detalle:''}).catch(()=>{$('t').textContent=id});
+async function carga(){
+  b.disabled=true;m.textContent='';b.textContent='Preparando video…';
+  try{
+    const r=await fetch(url);if(!r.ok)throw 0;
+    const total=+r.headers.get('content-length')||0,rd=r.body.getReader(),c=[];let n=0;
+    for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);n+=value.length;if(total)b.textContent='Preparando video… '+Math.min(99,Math.floor(n/total*100))+' %'}
+    file=new File(c,url,{type:'video/mp4'});
+    b.disabled=false;
+    if(navigator.canShare&&navigator.canShare({files:[file]}))b.textContent='Guardar en Fotos';
+    else{b.textContent='Descargar video';m.textContent='Este navegador no permite guardar en Fotos. En iPhone, abre esta página en Safari.'}
+  }catch(e){file=null;b.disabled=false;b.textContent='Reintentar';m.textContent='No se pudo cargar el video. Revisa tu conexión.'}
+}
+b.onclick=async()=>{
+  if(!file)return carga();
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});m.textContent='Listo. Si elegiste Guardar video, ya está en Fotos.'}
+    catch(e){if(e.name!=='AbortError')m.textContent='No se abrió el menú. Toca el botón otra vez.'}
+  }else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=url;a.click()}
+};
+carga();
+</script></body></html>
